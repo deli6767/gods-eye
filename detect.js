@@ -4,7 +4,7 @@
 // merged with the full frame by class-wise non-max suppression.
 
 // Per-class detector floor. Tuned on hand-labelled London night frames (see README).
-export const CLASS_MIN = { bus: 0.25, truck: 0.3, car: 0.3, person: 0.3, bicycle: 0.25, motorcycle: 0.25, handbag: 0.2, backpack: 0.2, umbrella: 0.25, dog: 0.3 };
+export const CLASS_MIN = { bus: 0.2, truck: 0.3, car: 0.25, person: 0.25, bicycle: 0.25, motorcycle: 0.25, handbag: 0.2, backpack: 0.2, umbrella: 0.25, dog: 0.3 };
 export const DEFAULT_MIN = 0.35;
 export const classMin = (cls, userMin) => Math.min(userMin ?? 1, CLASS_MIN[cls] ?? DEFAULT_MIN);
 
@@ -55,10 +55,7 @@ export async function detectFrame(model, canvas, thorough) {
 
 /** Boxes of another class that may really be the wanted one (e.g. a big boxy "truck" that is a bus). */
 export function alsoCount(cls, d, W, H) {
-  if (cls === "bus" && (d.class === "truck" || d.class === "car")) {
-    const [, , w, h] = d.bbox;
-    return (w > W * 0.16 || h > H * 0.22) && h > w * 0.55; // big and tall/boxy
-  }
+  // (A "big boxy truck = bus" rule was tried and dropped: on 87 hand-labelled bus-free London frames it added 4-24 false hits and no real buses.)
   if (cls === "car" && d.class === "truck") return d.bbox[2] < W * 0.2; // vans
   if (cls === "bicycle" && d.class === "motorcycle") return true;
   return false;

@@ -205,6 +205,7 @@ async function startScan(ev, only) {
   $("chipScan").hidden = true;
   $("ge-scan").disabled = false; $("ge-scan").hidden = false; $("ge-stop").hidden = true;
   setState("done", (stopped ? "Stopped" : "Done") + " in " + secs + "s: " + stats.hits + " hit(s) in " + stats.scanned + " cams");
+  if (stopped && window.__ge.stopAt) window.__ge.stats.stopLatencyMs = Math.round(performance.now() - window.__ge.stopAt);
   emit("scan-end", window.__ge.stats);
 }
 
@@ -275,7 +276,7 @@ async function init() {
   $("muteBtn").textContent = sfx.muted ? "Sound off" : "Sound on";
   $("muteBtn").addEventListener("click", () => { sfx.setMuted(!sfx.muted); $("muteBtn").textContent = sfx.muted ? "Sound off" : "Sound on"; $("muteBtn").setAttribute("aria-pressed", String(sfx.muted)); sfx.play("click"); });
   $("ge-form").addEventListener("submit", (e) => startScan(e));
-  $("ge-stop").addEventListener("click", () => { sfx.play("click"); if (abort) abort.abort(); });
+  $("ge-stop").addEventListener("click", () => { window.__ge.stopAt = performance.now(); sfx.play("click"); if (abort) abort.abort(); });
   $("ge-suggest").addEventListener("click", (e) => { const b = e.target.closest(".ge-chip"); if (!b) return; $("ge-query").value = b.textContent; sfx.play("click"); });
   $("results").addEventListener("click", (e) => { const b = e.target.closest(".ge-result"); if (b) selectHit(b.dataset.cam); });
 

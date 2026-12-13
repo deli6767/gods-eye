@@ -17,13 +17,15 @@ export class Scanner {
     this.detectChain = Promise.resolve(); // model.detect runs one at a time
   }
 
-  async snap(cam, thorough = false) {
+  async snap(cam, thorough = false, signal = null) {
     const hit = this.cache.get(cam.id);
     if (hit && Date.now() - hit.at < CACHE_MS && (hit.thorough || !thorough)) return { ...hit, cached: true };
     const wait = this.lastStart + MIN_GAP_MS - Date.now();
     this.lastStart = Math.max(Date.now(), this.lastStart + MIN_GAP_MS);
     if (wait > 0) await sleep(wait);
+    if (signal && signal.aborted) throw new Error("stopped");
     const img = await loadSnapshot(cam);
+    if (signal && signal.aborted) throw new Error("stopped");
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
     canvas.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
@@ -52,7 +54,7 @@ export class Scanner {
         const cam = cams[i];
         try {
           opts.onStart && opts.onStart(cam);
-          const s = await this.snap(cam, thorough);
+          const s = await this.snap(cam, thorough, signal);
           if (signal?.aborted) return;
           const W = s.canvas.width, H = s.canvas.height;
           stats.scanned++;
@@ -88,6 +90,7 @@ export class Scanner {
             opts.onHit && opts.onHit({ cam, at: s.at, canvas: s.canvas, matches, objects: mine.length });
           }
         } catch (e) {
+          if (signal?.aborted) return;
           stats.failed++;
           stats.scanned++;
           opts.onCam && opts.onCam(cam, { error: String(e.message || e) });
