@@ -4,6 +4,8 @@ import { parseQuery } from "./query.js";
 import { Scanner, sample } from "./scanner.js";
 import { createMap } from "./map.js";
 import { createSfx } from "./sfx.js";
+import { buildTree, matches as inSel, label as selLabel } from "./regions.js";
+import { loadOpenVocab, encodeQuery, MODEL_ID } from "./openvocab.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -14,14 +16,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const sfx = createSfx();
 const bootT0 = performance.now();
 
-const REGIONS = {
-  all: () => true,
-  london: (c) => c.region === "London",
-  california: (c) => c.region === "California",
-  nyc: (c) => c.region.startsWith("New York City"),
-};
 
-let cams = [], scanner = null, map = null, abort = null, region = "all", pinned = false, holdUntil = 0, minScoreUsed = 0.4;
+let cams = [], scanner = null, map = null, abort = null, sel = { country: "GB", region: "London", area: "*" }, tree = [], pinned = false, holdUntil = 0, minScoreUsed = 0.4;
 const hits = new Map(); // cam.id -> { cam, at, canvas, matches, dets, query }
 window.__ge = { hits: [], stats: null, cams: null, backend: null, provider: null };
 
@@ -45,12 +41,14 @@ function showFrame(cam, canvas, dets, matchDets, o = {}) {
   layer.replaceChildren();
   const q = o.query;
   let n = 0;
+  const ms = matchDets || [];
   for (const d of dets) {
     if (n++ >= 16) break;
-    const isMatch = !!matchDets && matchDets.some((m) => m.bbox === d.bbox);
-    drawBox(layer, d, canvas.width, canvas.height, { match: isMatch, locked: isMatch && o.locked, isNew: o.locked,
-      label: isMatch && q && q.colour ? q.colour + " " + d.class : d.class });
+    if (ms.some((m) => m.bbox === d.bbox)) continue;
+    drawBox(layer, d, canvas.width, canvas.height, {});
   }
+  for (const m of ms) drawBox(layer, m, canvas.width, canvas.height, { match: true, locked: o.locked, isNew: o.locked,
+    label: q && q.mode !== "open" && q.colour ? q.colour + " " + m.class : m.class });
   $("hudTl").textContent = cam.name;
   $("hudTr").textContent = cam.region;
   $("hudBl").textContent = canvas.width + "x" + canvas.height + " \u00b7 " + new Date(o.at || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -61,8 +59,12 @@ function showFrame(cam, canvas, dets, matchDets, o = {}) {
 }
 
 // ---------- results list + toasts ----------
+const MAX_ROWS = 300;
+let rows = 0, extraHits = 0;
 function addResult(hit, q) {
   const list = $("results");
+  if (rows >= MAX_ROWS) { extraHits++; let m = $("moreHits"); if (!m) { m = document.createElement("li"); m.id = "moreHits"; m.className = "ge-results__empty"; list.appendChild(m); } m.textContent = "+" + extraHits + " more hits (not listed; see red dots on the map)"; return; }
+  rows++;
   list.querySelector(".ge-results__empty")?.remove();
   const best = hit.matches[0];
   const thumb = document.createElement("canvas");
@@ -92,6 +94,7 @@ function toast(title, text, kind) {
 function selectHit(id) {
   const h = hits.get(id);
   if (!h) return;
+  if (!h.canvas && h.frame) { const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); c.width = h.w; c.height = h.h; c.getContext("2d").drawImage(img, 0, 0); h.canvas = c; selectHit(id); }; img.src = h.frame; return; }
   pinned = true;
   document.querySelectorAll(".ge-result").forEach((b) => b.classList.toggle("is-active", b.dataset.cam === id));
   showFrame(h.cam, h.canvas, h.dets, h.matches, { locked: true, at: h.at, query: h.query });
@@ -106,8 +109,13 @@ function progress(p) {
   $("ge-hits").textContent = p.hits; $("ge-failed").textContent = p.failed;
   $("ge-progress").style.setProperty("--p", (p.total ? (100 * p.scanned) / p.total : 0) + "%");
   const live = p.scanned - p.cached - p.failed;
-  $("ge-info").textContent = live > 0 ? Math.round(p.ms / live) + "ms" : "-";
-  $("chipScanText").textContent = "Scanning " + p.scanned + "/" + p.total;
+  const per = live > 0 ? (p.detMs + p.ovMs) / live : 0;
+  const rate = p.elapsed > 0 ? p.scanned / (p.elapsed / 1000) : 0;
+  const left = rate > 0 ? (p.total - p.scanned) / rate : 0;
+  const eta = left >= 90 ? Math.round(left / 60) + " min" : Math.round(left) + " s";
+  $("ge-info").textContent = per ? Math.round(per) + "ms/cam" : "-";
+  $("chipScanText").textContent = "Scanning " + p.scanned + "/" + p.total + (p.scanned && p.scanned < p.total ? " · ~" + eta + " left" : "");
+  window.__ge.perCamMs = per; window.__ge.eta = left;
   $("chipHits").textContent = p.hits + (p.hits === 1 ? " hit" : " hits"); $("chipHits").hidden = !p.hits;
   $("resChip").textContent = p.hits + (p.hits === 1 ? " hit" : " hits") + " \u00b7 " + p.scanned + " cams";
   window.__ge.stats = p;
@@ -120,16 +128,28 @@ async function startScan(ev, only) {
   const q = parseQuery($("ge-query").value);
   $("ge-msg").textContent = "";
   if (!q.ok) { $("ge-msg").textContent = q.error; sfx.play("error"); return; }
-  // NYC DOT snapshots send no CORS headers and the public site has no proxy, so those cams are view-only.
-  const pool = cams.filter(REGIONS[region]).filter((c) => c.readable);
-  if (!pool.length) { $("ge-msg").textContent = region === "nyc" ? "NYC cameras are view-only on this site (you can see them on the map). Pick London or California to scan." : "No scannable cameras in that region."; sfx.play("error"); return; }
-  const list = only ? [only].filter((c) => c && c.readable) : sample(pool, Number($("ge-count").value), seedParam);
-  if (!list.length) { $("ge-msg").textContent = "That camera is view-only on this site."; sfx.play("error"); return; }
+  // Only readable cams (snapshot host sends CORS) can be scanned; view-only ones (NYC DOT) are skipped.
+  const inSelAll = only ? [only] : selectedCams();
+  const list = only ? [only].filter((c) => c && c.readable) : sample(inSelAll.filter((c) => c.readable), 0, seedParam);
+  if (!list.length) {
+    $("ge-msg").textContent = inSelAll.length ? "Cameras in " + selLabel(sel, tree) + " are view-only on this site (their images can't be read by a web page). You can still see them on the map. Pick another region to scan." : "No cameras in that selection.";
+    sfx.play("error"); return;
+  }
+  let ov = null, ovQuery = null;
+  if (q.mode === "open") {
+    setState("loading-ai", "Loading AI search model...");
+    try {
+      ov = await loadOpenVocab((p) => { const mb = (x) => (x / 1e6).toFixed(0); setState("loading-ai", "Downloading AI search model " + mb(p.loaded) + " / " + (p.total ? mb(p.total) : "~55") + " MB (once, then cached)"); $("ge-progress").style.setProperty("--p", (p.total ? (100 * p.loaded) / p.total : 0) + "%"); });
+      ovQuery = await encodeQuery(ov, q);
+      window.__ge.ai = { model: MODEL_ID, bytes: ov.bytes, loadMs: Math.round(ov.loadMs) };
+    } catch (e) { $("ge-msg").textContent = "AI search model failed to load: " + e.message; setState("idle", "AI search unavailable"); sfx.play("error"); return; }
+  }
   minScoreUsed = Math.min(0.95, Math.max(0.25, Number($("ge-score").value) || 0.4));
 
   $("results").innerHTML = '<li class="ge-results__empty">Scanning...</li>';
   if (map) map.resetStates();
-  hits.clear(); window.__ge.hits = []; pinned = false; holdUntil = 0;
+  hits.clear(); window.__ge.hits = []; pinned = false; holdUntil = 0; rows = 0; extraHits = 0;
+  let lastToast = 0, lastSound = 0;
   abort = new AbortController();
   $("ge-scan").disabled = true; $("ge-scan").hidden = true; $("ge-stop").hidden = false;
   $("chipScan").hidden = false; $("chipHits").hidden = true; $("cam").classList.add("is-scanning");
@@ -140,9 +160,11 @@ async function startScan(ev, only) {
   emit("scan-start", { query: q, total: list.length });
   const t0 = performance.now();
   let first = true;
+  window.__ge.ai = window.__ge.ai || null;
   const lastInfo = new Map();
   const stats = await scanner.run({
     cams: list, query: q, minScore: minScoreUsed, concurrency: 4, signal: abort.signal, onProgress: progress,
+    thorough: $("ge-thorough").checked, ov, ovQuery, openMin: Math.max(0.5, minScoreUsed + 0.2),
     onStart: (cam) => map && map.setState(cam.id, "scanning"),
     onCam: (cam, info) => {
       emit("cam", { cam, ...info });
@@ -153,14 +175,16 @@ async function startScan(ev, only) {
     },
     onHit: (hit) => {
       const info = lastInfo.get(hit.cam.id) || {};
-      const rec = { ...hit, dets: info.dets || hit.matches, query: q };
+      const rec = { cam: hit.cam, at: hit.at, matches: hit.matches, dets: info.dets || hit.matches, query: q, w: hit.canvas.width, h: hit.canvas.height,
+        frame: rows < MAX_ROWS ? hit.canvas.toDataURL("image/jpeg", 0.75) : null };
       hits.set(hit.cam.id, rec);
       const b = hit.matches[0];
       window.__ge.hits.push({ id: hit.cam.id, name: hit.cam.name, region: hit.cam.region, score: b.score, cls: b.class, colour: b.colour && b.colour.frac });
       addResult(hit, q);
       if (map) map.setState(hit.cam.id, "hit");
-      toast("Target found", q.label + " " + Math.round(b.score * 100) + "% - " + hit.cam.name, "alert");
-      sfx.play("found");
+      const now = Date.now();
+      if (now - lastToast > 2500) { lastToast = now; toast("Target found", q.short + " " + Math.round(b.score * 100) + "% - " + hit.cam.name, "alert"); }
+      if (now - lastSound > 1200) { lastSound = now; sfx.play("found"); }
       if (!pinned) { holdUntil = Date.now() + 1400; showFrame(hit.cam, hit.canvas, rec.dets, hit.matches, { locked: true, at: hit.at, query: q }); if (first) sfx.play("lock"); }
       first = false;
       emit("hit", hit);
@@ -196,6 +220,49 @@ async function viewCam(id) {
   } catch (e) { $("ge-msg").textContent = "Couldn't load that camera: " + e.message; sfx.play("error"); }
 }
 
+// ---------- region picker (built from the data: country -> region/state -> area) ----------
+const fmt = (n) => n.toLocaleString();
+function opt(value, text, selected) { const o = document.createElement("option"); o.value = value; o.textContent = text; if (selected) o.selected = true; return o; }
+function cnt(x) { return x.readable === x.total ? fmt(x.total) : x.readable ? fmt(x.readable) + " of " + fmt(x.total) + " scannable" : fmt(x.total) + ", view-only"; }
+function buildPicker() {
+  if (!tree.some((c) => c.code === sel.country)) sel = { country: tree[0] ? tree[0].code : "*", region: "*", area: "*" };
+  const cs = $("ge-country"); cs.replaceChildren(opt("*", "All countries (" + fmt(cams.length) + ")", sel.country === "*"));
+  for (const c of tree) cs.appendChild(opt(c.code, c.name + " (" + cnt(c) + ")", c.code === sel.country));
+  fillRegions(); updatePickInfo();
+}
+function fillRegions() {
+  const rs = $("ge-region"), co = tree.find((c) => c.code === sel.country);
+  rs.replaceChildren(opt("*", co ? "All of " + co.name : "All regions", sel.region === "*"));
+  rs.disabled = !co;
+  if (co) for (const r of co.regions) rs.appendChild(opt(r.name, r.name + " (" + cnt(r) + ")", r.name === sel.region));
+  if (co && !co.regions.some((r) => r.name === sel.region)) sel.region = "*";
+  const re = co && co.regions.find((r) => r.name === sel.region);
+  const as = $("ge-area");
+  $("ge-area-wrap").hidden = !(re && re.areas.length > 1);
+  as.replaceChildren(opt("*", "All areas", sel.area === "*"));
+  if (re) for (const a of re.areas) as.appendChild(opt(a.name, a.name + " (" + cnt(a) + ")", a.name === sel.area));
+  if (!re || !re.areas.some((a) => a.name === sel.area)) sel.area = "*";
+}
+function onPick(id) {
+  if (id === "ge-country") { sel = { country: $("ge-country").value, region: "*", area: "*" }; }
+  else if (id === "ge-region") { sel.region = $("ge-region").value; sel.area = "*"; }
+  else sel.area = $("ge-area").value;
+  fillRegions(); updatePickInfo(); sfx.play("click");
+  if (map) map.flyToCams(selectedCams(true));
+}
+function selectedCams(ignoreView) {
+  let list = cams.filter((c) => inSel(c, sel));
+  if (!ignoreView && $("ge-inview").checked && map && map.inView) list = list.filter((c) => map.inView(c));
+  return list;
+}
+function updatePickInfo() {
+  const all = selectedCams(), ok = all.filter((c) => c.readable).length;
+  const secs = ok * 0.35 / 1;
+  $("ge-pick").textContent = ok ? fmt(ok) + " scannable cams" + (all.length > ok ? " (" + fmt(all.length - ok) + " view-only skipped)" : "") + " · full scan ~" + (secs >= 90 ? Math.round(secs / 60) + " min" : Math.round(secs) + " s") + " on a PC"
+    : all.length ? fmt(all.length) + " cams, all view-only here" : "no cams";
+  window.__ge.pick = { sel: { ...sel }, total: all.length, scannable: ok };
+}
+
 // ---------- init ----------
 function bootDone(msg) {
   const left = Math.max(0, 3200 - (performance.now() - bootT0));
@@ -217,20 +284,19 @@ async function init() {
   } catch (e) { $("ge-msg").textContent = "Couldn't load the camera list: " + e.message; $("bootCams").textContent = "FAILED"; bootDone("Camera list failed"); sfx.play("error"); return; }
   window.__ge.cams = cams.length;
   $("bootCams").textContent = cams.length.toLocaleString() + " CAMS";
-  for (const k of Object.keys(REGIONS)) document.querySelector('[data-count="' + k + '"]').textContent = cams.filter(REGIONS[k]).length.toLocaleString();
+  tree = buildTree(cams);
+  window.__ge.tree = tree.map((c) => ({ code: c.code, name: c.name, regions: c.regions.map((r) => r.name + ":" + r.readable + "/" + r.total) }));
+  buildPicker();
 
   try {
     map = createMap($("map"), { cams, onAction: (act, id) => { sfx.play("click"); if (act === "scan") startScan(null, cams.find((c) => c.id === id)); else viewCam(id); } });
     window.__ge.provider = map.provider;
     $("mapProv").textContent = map.provider === "openfreemap" ? "OpenFreeMap dark" : "OSM (dark filter)";
   } catch (e) { $("bootMap").textContent = "FAILED"; $("ge-msg").textContent = "Map failed: " + e.message; console.error(e); }
-  $("ge-regions").addEventListener("click", (e) => {
-    const b = e.target.closest(".ge-switcher__item"); if (!b) return;
-    region = b.dataset.region; sfx.play("click");
-    $("ge-regions").querySelectorAll(".ge-switcher__item").forEach((x) => x.classList.toggle("is-active", x === b));
-    b.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" }); // phone: keep the tapped pill visible
-    if (map) map.flyToRegion(region);
-  });
+  for (const id of ["ge-country", "ge-region", "ge-area"]) $(id).addEventListener("change", () => onPick(id));
+  $("ge-inview").addEventListener("change", updatePickInfo);
+  if (map && map.onMove) map.onMove(() => { if ($("ge-inview").checked) updatePickInfo(); });
+  if (map) map.flyToCams(selectedCams());
 
   try {
     const model = await window.cocoSsd.load({ modelUrl: "vendor/coco-model/model.json" });
@@ -247,4 +313,4 @@ async function init() {
   bootDone("Ready");
   emit("ready", { cams: cams.length });
 }
-init();
+if (!new URLSearchParams(location.search).has("noinit")) init();

@@ -402,3 +402,9 @@ button.ge-chip:hover { box-shadow: var(--ge-glow); }
   .ge-boot__lines li { clip-path: none; }
   .ge-boot--auto { animation: ge-boot-out .001ms 2.2s both !important; }  /* still leaves on its own, just sooner and without a fade */
 }
+
+/* ---------- v1.1: no big stamp over the camera feed (Delon, Dec 13) ----------
+   The large rotated LOCKED stamp covered the video on phones. Inside a camera
+   tile it is now hidden; the small header chip shows the locked state instead.
+   Use .ge-stamp--corner if you ever want a small stamp in the tile. */
+.ge-cam > .ge-stamp:not(.ge-stamp--corner) { display: none !important; }

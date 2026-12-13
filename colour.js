@@ -16,13 +16,13 @@ function classify(r, g, b) {
   const v = mx / 255, s = mx === 0 ? 0 : d / mx;
   if (v < 0.2) return "black";
   if (s < 0.2) return v > 0.72 ? "white" : (v < 0.3 ? "black" : "grey");
-  if (s < 0.35 || v < 0.25) return "muted";
+  if (s < 0.3 || v < 0.18) return "muted"; // relaxed: dark night reds still count
   let h;
   if (d === 0) h = 0;
   else if (mx === r) h = 60 * (((g - b) / d + 6) % 6);
   else if (mx === g) h = 60 * ((b - r) / d + 2);
   else h = 60 * ((r - g) / d + 4);
-  if (h < 14 || h >= 345) return "red";
+  if (h < 18 || h >= 335) return "red";
   if (h < 40) return "orange";
   if (h < 70) return "yellow";
   if (h < 170) return "green";
@@ -62,7 +62,7 @@ export function boxColour(ctx, box, source, wanted) {
   // dominant named colour: chromatic colours need 15% of the box, white/black need more.
   let dominant = null, best = 0;
   for (const c of NAMES) {
-    const need = c === "white" ? 0.35 : c === "black" ? 0.5 : 0.15;
+    const need = c === "white" ? 0.3 : c === "black" ? 0.5 : 0.1;
     if (fracs[c] >= need && fracs[c] / need > best) { best = fracs[c] / need; dominant = c; }
   }
   const frac = wanted ? fracs[wanted] : 0;
@@ -72,7 +72,7 @@ export function boxColour(ctx, box, source, wanted) {
     else {
       // chromatic: enough of the box, and no other chromatic colour clearly bigger
       const others = NAMES.slice(0, 5).filter((c) => c !== wanted).map((c) => fracs[c]);
-      match = fracs[wanted] >= 0.15 && fracs[wanted] >= Math.max(...others) * 0.8;
+      match = fracs[wanted] >= 0.1 && fracs[wanted] >= Math.max(...others) * 0.7;
     }
   }
   return { fracs, dominant, match, frac };

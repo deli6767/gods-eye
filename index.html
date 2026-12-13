@@ -46,7 +46,7 @@
     <div class="ge-panel__body">
       <form class="ge-search" id="ge-form" role="search" autocomplete="off">
         <span class="ge-search__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></span>
-        <input class="ge-search__input" id="ge-query" value="bus" placeholder="What should I look for?  e.g. red bus" aria-label="Search for an object" enterkeyhint="search">
+        <input class="ge-search__input" id="ge-query" value="bus" placeholder="Anything: red bus, man on a bike..." aria-label="Search for an object" enterkeyhint="search">
         <button class="ge-btn ge-btn--primary ge-search__go" id="ge-scan" type="submit" disabled>Scan</button>
         <button class="ge-btn ge-btn--danger ge-search__go" id="ge-stop" type="button" hidden>Stop</button>
       </form>
@@ -57,15 +57,20 @@
         <button class="ge-chip" type="button">white truck</button>
         <button class="ge-chip" type="button">bike</button>
         <button class="ge-chip" type="button">person</button>
-        <button class="ge-chip" type="button">traffic light</button>
+        <button class="ge-chip" type="button">man on a bike</button>
+        <button class="ge-chip" type="button">person with a red bag</button>
       </div>
       <div class="ge-opts">
-        <label>Cameras <select id="ge-count" class="ge-select">
-          <option value="20">20</option><option value="40">40</option><option value="50" selected>50</option><option value="100">100</option>
-          <option value="250">250</option><option value="500">500</option><option value="0">all in region</option></select></label>
+        <label>Country <select id="ge-country" class="ge-select" aria-label="Country"></select></label>
+        <label>Region <select id="ge-region" class="ge-select" aria-label="State or region"></select></label>
+        <label id="ge-area-wrap" hidden>Area <select id="ge-area" class="ge-select" aria-label="Sub-area"></select></label>
+        <label class="ge-check"><input type="checkbox" id="ge-inview"> Only cams in map view</label>
+        <label class="ge-check"><input type="checkbox" id="ge-thorough"> Thorough (2x2 zoomed tiles: finds smaller things, ~4x slower)</label>
         <label>Min score <input id="ge-score" class="ge-select" type="number" min="0.25" max="0.95" step="0.05" value="0.4"></label>
+        <span id="ge-pick"></span>
         <span id="ge-msg" role="status"></span>
       </div>
+      <p class="ge-note">Type anything: known objects ("red bus", "dog", "white van") use the fast detector; anything else ("man on a bike", "lady with a red purse") uses AI search, which downloads a ~55 MB model once. Cams are only ~352 px wide, so small things like bags are hit-or-miss.</p>
     </div>
   </section>
 
@@ -75,12 +80,6 @@
         <div class="ge-panel__head"><h2 class="ge-panel__title">Camera map</h2><span class="ge-chip ge-chip--muted" id="mapProv">basemap</span></div>
         <div class="ge-panel__body">
           <div class="ge-map-frame">
-            <nav class="ge-switcher ge-switcher--floating" id="ge-regions" aria-label="Region">
-              <button class="ge-switcher__item is-active" data-region="all" type="button">All <span class="ge-switcher__count" data-count="all">0</span></button>
-              <button class="ge-switcher__item" data-region="london" type="button">London <span class="ge-switcher__count" data-count="london">0</span></button>
-              <button class="ge-switcher__item" data-region="california" type="button">California <span class="ge-switcher__count" data-count="california">0</span></button>
-              <button class="ge-switcher__item" data-region="nyc" type="button" title="NYC cameras are view-only">NYC <small class="ge-viewonly">view-only</small> <span class="ge-switcher__count" data-count="nyc">0</span></button>
-            </nav>
             <div id="map" class="ge-map" style="--ge-map-h:460px"></div>
             <div class="ge-map-vignette"></div>
           </div>

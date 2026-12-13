@@ -13,3 +13,15 @@ input.ge-select { width: 84px; }
 .ge-viewonly { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-left: 2px; }
 .ge-search__go { min-height: 44px; }
 html, body { overflow-x: hidden; }
+
+/* v2: region picker + notes */
+.ge-check { gap: 6px !important; }
+.ge-check input { width: 20px; height: 20px; accent-color: var(--ge-cyan); }
+#ge-pick { color: var(--ge-cyan); }
+.ge-note { margin: 8px 0 0; font-size: 11px; line-height: 1.4; color: var(--ge-text-dim); }
+.ge-select { max-width: 100%; }
+@media (max-width: 600px) {
+  .ge-opts label:not(.ge-check) { flex: 1 1 100%; justify-content: space-between; }
+  .ge-opts label:not(.ge-check) .ge-select { flex: 1; max-width: 72%; }
+  .ge-check { flex: 1 1 100%; }
+}

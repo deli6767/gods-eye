@@ -48,5 +48,14 @@ export function createMap(el, { cams, onAction }) {
       else map.flyToBounds(L.latLngBounds(list.map((c) => [c.lat, c.lon])), { padding: [30, 30], duration: 1.2, maxZoom: 13 });
     },
     invalidate() { map.invalidateSize(); },
+    flyToCams(list) {
+      if (!list.length) return;
+      if (list.length === cams.length) { map.flyTo([38, -55], window.innerWidth < 600 ? 1 : 2, { duration: 1 }); return; }
+      let s = 90, w = 180, n = -90, e = -180;
+      for (const c of list) { if (c.lat < s) s = c.lat; if (c.lat > n) n = c.lat; if (c.lon < w) w = c.lon; if (c.lon > e) e = c.lon; }
+      map.flyToBounds([[s, w], [n, e]], { padding: [30, 30], duration: 1.2, maxZoom: 13 });
+    },
+    inView(c) { return map.getBounds().contains([c.lat, c.lon]); },
+    onMove(fn) { map.on("moveend", fn); },
   };
 }

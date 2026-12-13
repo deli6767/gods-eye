@@ -52,8 +52,37 @@ function lookup(phrase) {
   return null;
 }
 
-/** -> { ok, classes[], colour|null, label, error? } */
-export function parseQuery(text) {
+const STOP = ["a", "an", "the", "find", "show", "me", "any", "some", "look", "for", "search"];
+const EXTRA = { lady: ["person"], ladies: ["person"], guy: ["person"], girl: ["person"], boy: ["person"], men: ["person"], women: ["person"], persons: ["person"], bloke: ["person"] };
+for (const k in EXTRA) if (!SYN[k]) SYN[k] = EXTRA[k];
+
+/** -> { ok, mode: "coco"|"open", classes[], anchors[], colour|null, label, short, text, error? }
+ *  coco: every word is a known object (+ at most one colour), e.g. "red bus", "yellow taxi", "dog".
+ *  open: anything else ("lady with a red purse", "man on a bike", "purple car") -> MobileCLIP rerank. */
+export function parseQuery(text, forceOpen = false) {
+  const raw = String(text || "").toLowerCase().replace(/[^a-z- ]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = raw.split(" ").filter((w) => w && !STOP.includes(w));
+  if (!words.length) return { ok: false, error: "Type something to look for, e.g. red bus or man on a bike." };
+  let colour = null, unknown = 0;
+  const anchors = [], nouns = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (COLOURS.includes(w) && !colour) { colour = w; continue; }
+    if (COLOUR_ALIAS[w]) { colour = colour || COLOUR_ALIAS[w]; continue; }
+    const two = words[i + 1] ? lookup(w + " " + words[i + 1]) : null;
+    const hit = two || lookup(w);
+    if (hit && hit.length) { anchors.push(...hit); nouns.push(two ? w + " " + words[i + 1] : w); if (two) i++; }
+    else unknown++;
+  }
+  const uniq = [...new Set(anchors)];
+  if (!forceOpen && !unknown && nouns.length === 1 && uniq.length) {
+    return { ok: true, mode: "coco", classes: uniq, anchors: uniq, colour, text: raw, short: (colour ? colour + " " : "") + nouns[0], label: (colour ? colour + " " : "") + uniq.join(" / ") };
+  }
+  const t = raw.replace(/^(find|show me|look for|search for)\s+/, "");
+  return { ok: true, mode: "open", classes: [], anchors: uniq, colour, text: t, short: t.length > 22 ? t.slice(0, 21) + "…" : t, label: t + " (AI search)" };
+}
+
+export function parseQueryOld(text) {
   const words = String(text || "").toLowerCase().replace(/[^a-z\- ]+/g, " ").split(/\s+/).filter(Boolean)
     .filter((w) => !["a", "an", "the", "find", "show", "me", "any", "some"].includes(w));
   let colour = null;

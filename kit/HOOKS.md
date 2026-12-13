@@ -279,3 +279,6 @@ Inputs are 16px (no iOS zoom), every tap target is 44-48px, `viewport-fit=cover`
 
 ## 9. Regenerating art
 `tools/make_audio.py`, `tools/make_svg.py`, `tools/render_icons.py` (the last needs Playwright; see the top of each file). You normally don't need them.
+
+## Change log
+- v1.1 (Dec 13): the big rotated LOCKED stamp no longer shows over the camera feed (`.ge-cam > .ge-stamp` is hidden in theme.css). The small LOCKED chip in the panel header is untouched. No app changes needed: run `./sync_kit.sh`.
