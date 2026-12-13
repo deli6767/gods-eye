@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070a">
+<title>God's Eye</title>
+<link rel="icon" href="kit/svg/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="kit/svg/icons/apple-touch-icon.png">
+<link rel="manifest" href="kit/manifest.webmanifest">
+<link rel="stylesheet" href="kit/vendor/leaflet.css">
+<link rel="stylesheet" href="kit/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="kit/theme.css">
+<link rel="stylesheet" href="kit/map-style/map.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="ge-app" data-scan="loading">
+
+<div class="ge-boot" id="boot" aria-hidden="true">
+  <div class="ge-boot__inner">
+    <img class="ge-boot__logo" src="kit/svg/logo.svg" alt="">
+    <ul class="ge-boot__lines">
+      <li style="--i:0"><span>OPTICS CORE</span><b>OK</b></li>
+      <li style="--i:1"><span>DETECTOR MODEL</span><b id="bootModel">LOADING</b></li>
+      <li style="--i:2"><span>PUBLIC CAMERA INDEX</span><b id="bootCams">SYNCING</b></li>
+      <li style="--i:3"><span>MAP LAYER</span><b id="bootMap">ONLINE</b></li>
+      <li style="--i:4"><span>PERSON IDENTIFICATION</span><b class="warn">DISABLED</b></li>
+    </ul>
+    <div class="ge-boot__bar"><i></i></div>
+    <div class="ge-boot__status" id="bootStatus">Initialising</div>
+  </div>
+</div>
+
+<header class="ge-topbar">
+  <img class="ge-logo" src="kit/svg/logo.svg" alt="GOD'S EYE">
+  <span class="ge-chip ge-chip--muted">Public traffic cams</span>
+  <span class="ge-chip ge-chip--scanning" id="chipScan" hidden><span class="ge-chip__dot"></span><span id="chipScanText">Scanning</span></span>
+  <span class="ge-chip ge-chip--alert" id="chipHits" hidden>0 hits</span>
+  <span class="ge-topbar__spacer"></span>
+  <span class="ge-chip ge-chip--muted" id="chipModel">Loading model...</span>
+  <button class="ge-btn ge-btn--sm ge-btn--ghost" id="muteBtn" type="button" aria-pressed="false">Sound on</button>
+</header>
+
+<main class="ge-main">
+  <section class="ge-panel">
+    <div class="ge-panel__body">
+      <form class="ge-search" id="ge-form" role="search" autocomplete="off">
+        <span class="ge-search__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/></svg></span>
+        <input class="ge-search__input" id="ge-query" value="bus" placeholder="What should I look for?  e.g. red bus" aria-label="Search for an object" enterkeyhint="search">
+        <button class="ge-btn ge-btn--primary ge-search__go" id="ge-scan" type="submit" disabled>Scan</button>
+        <button class="ge-btn ge-btn--danger ge-search__go" id="ge-stop" type="button" hidden>Stop</button>
+      </form>
+      <div class="ge-suggest" id="ge-suggest">
+        <button class="ge-chip" type="button">bus</button>
+        <button class="ge-chip" type="button">red bus</button>
+        <button class="ge-chip" type="button">car</button>
+        <button class="ge-chip" type="button">white truck</button>
+        <button class="ge-chip" type="button">bike</button>
+        <button class="ge-chip" type="button">person</button>
+        <button class="ge-chip" type="button">traffic light</button>
+      </div>
+      <div class="ge-opts">
+        <label>Cameras <select id="ge-count" class="ge-select">
+          <option value="20">20</option><option value="40">40</option><option value="50" selected>50</option><option value="100">100</option>
+          <option value="250">250</option><option value="500">500</option><option value="0">all in region</option></select></label>
+        <label>Min score <input id="ge-score" class="ge-select" type="number" min="0.25" max="0.95" step="0.05" value="0.4"></label>
+        <span id="ge-msg" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="ge-layout">
+    <div class="ge-col">
+      <section class="ge-panel ge-panel--flush">
+        <div class="ge-panel__head"><h2 class="ge-panel__title">Camera map</h2><span class="ge-chip ge-chip--muted" id="mapProv">basemap</span></div>
+        <div class="ge-panel__body">
+          <div class="ge-map-frame">
+            <nav class="ge-switcher ge-switcher--floating" id="ge-regions" aria-label="Region">
+              <button class="ge-switcher__item is-active" data-region="all" type="button">All <span class="ge-switcher__count" data-count="all">0</span></button>
+              <button class="ge-switcher__item" data-region="london" type="button">London <span class="ge-switcher__count" data-count="london">0</span></button>
+              <button class="ge-switcher__item" data-region="california" type="button">California <span class="ge-switcher__count" data-count="california">0</span></button>
+              <button class="ge-switcher__item" data-region="nyc" type="button" title="NYC cameras are view-only">NYC <small class="ge-viewonly">view-only</small> <span class="ge-switcher__count" data-count="nyc">0</span></button>
+            </nav>
+            <div id="map" class="ge-map" style="--ge-map-h:460px"></div>
+            <div class="ge-map-vignette"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="ge-col">
+      <section class="ge-panel ge-panel--flush">
+        <div class="ge-panel__head"><h2 class="ge-panel__title" id="camTitle">Live scan view</h2><span class="ge-chip ge-chip--muted" id="camChip">idle</span></div>
+        <div class="ge-panel__body">
+          <div class="ge-cam ge-cam--4x3" id="cam">
+            <canvas class="ge-cam__img" id="camCanvas" width="352" height="288"></canvas>
+            <div class="ge-grid"></div>
+            <div class="ge-scanline"></div>
+            <div class="ge-vignette"></div><div class="ge-crt"></div>
+            <div class="ge-cam__layer" id="layer"></div>
+            <div class="ge-stamp" id="stamp" hidden>Locked</div>
+            <div class="ge-cam__hud ge-cam__hud--tl" id="hudTl">No camera</div>
+            <div class="ge-cam__hud ge-cam__hud--tr" id="hudTr"></div>
+            <div class="ge-cam__hud ge-cam__hud--bl" id="hudBl"></div>
+            <div class="ge-cam__hud ge-cam__hud--br" id="hudBr"></div>
+          </div>
+          <div class="ge-readouts" style="margin-top:12px">
+            <div class="ge-readout"><span class="ge-readout__label">Scanned</span><span class="ge-readout__value"><b id="ge-scanned">0</b> / <b id="ge-total">0</b></span></div>
+            <div class="ge-readout"><span class="ge-readout__label">Hits</span><span class="ge-readout__value ge-red" id="ge-hits">0</span></div>
+            <div class="ge-readout"><span class="ge-readout__label">Failed</span><span class="ge-readout__value" id="ge-failed">0</span></div>
+            <div class="ge-readout"><span class="ge-readout__label">Speed</span><span class="ge-readout__value" id="ge-info">-</span></div>
+          </div>
+          <div class="ge-progress" id="ge-progress" style="--p:0%;margin-top:10px"><i></i></div>
+          <div id="ge-state" class="ge-state">Loading detector...</div>
+        </div>
+      </section>
+
+      <section class="ge-panel ge-panel--flush">
+        <div class="ge-panel__head"><h2 class="ge-panel__title">Results</h2><span class="ge-chip ge-chip--muted" id="resChip">no scan yet</span></div>
+        <ul class="ge-results" id="results" style="--ge-results-h:340px"><li class="ge-results__empty">Run a scan to see matches here.</li></ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="ge-toast-stack" id="toastStack" aria-live="polite"></div>
+
+<script src="vendor/tf.min.js"></script>
+<script src="vendor/coco-ssd.min.js"></script>
+<script src="kit/vendor/leaflet.js"></script>
+<script src="kit/vendor/leaflet.markercluster.js"></script>
+<script src="kit/vendor/maplibre-gl.js"></script>
+<script src="kit/vendor/leaflet-maplibre-gl.js"></script>
+<script src="kit/map-style/gods-eye-dark.style.js"></script>
+<script src="kit/map-style/ge-map.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

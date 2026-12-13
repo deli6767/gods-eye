@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="radar sweep"><title>Radar sweep</title>
+<defs><radialGradient id="wg" cx="100" cy="100" r="95" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#19f0ff" stop-opacity=".05"/><stop offset="1" stop-color="#19f0ff" stop-opacity=".55"/></radialGradient></defs>
+<style>
+.ring{fill:none;stroke:#19f0ff;stroke-opacity:.35;stroke-width:1}
+.axis{stroke:#19f0ff;stroke-opacity:.25;stroke-width:1}
+.sweep{transform-origin:100px 100px;animation:spin 3.2s linear infinite}
+.blip{fill:#19f0ff;animation:blink 3.2s ease-out infinite}
+.blip.hit{fill:#ff2e4d}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%{opacity:1}70%,100%{opacity:.1}}
+@media (prefers-reduced-motion:reduce){.sweep,.blip{animation:none}}
+</style>
+<circle cx="100" cy="100" r="97" fill="#04070a" stroke="#19f0ff" stroke-opacity=".6" stroke-width="2"/>
+<circle class="ring" cx="100" cy="100" r="70"/><circle class="ring" cx="100" cy="100" r="45"/><circle class="ring" cx="100" cy="100" r="20"/>
+<path class="axis" d="M100,3 V197 M3,100 H197"/><path class="axis" d="M31,31 L169,169 M169,31 L31,169" stroke-opacity=".1"/>
+<g class="sweep"><path d="M100,100 L32.8,32.8 A95,95 0 0 1 100,5 Z" fill="url(#wg)"/><path d="M100,100 V5" stroke="#19f0ff" stroke-width="2"/></g>
+<circle class="blip" cx="128" cy="62" r="3.5" style="animation-delay:.4s"/><circle class="blip hit" cx="70" cy="128" r="4" style="animation-delay:2s"/><circle class="blip" cx="140" cy="132" r="3" style="animation-delay:1.2s"/>
+<circle cx="100" cy="100" r="3" fill="#19f0ff"/></svg>

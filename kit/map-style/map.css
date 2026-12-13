@@ -1,0 +1,153 @@
+/* ==========================================================================
+   GOD'S EYE - map-style/map.css
+   Leaflet dark skin + camera markers + glow pulse + cluster bubbles + popup.
+   Load AFTER leaflet.css and ../theme.css (it uses the --ge-* colour variables).
+   Does NOT need MarkerCluster.css / MarkerCluster.Default.css (the bits it needs are below).
+   ========================================================================== */
+
+.ge-map, .leaflet-container.ge-map {
+  background: #05090d;
+  background-image:      /* shows while tiles load / when offline, so the map never looks broken */
+    linear-gradient(rgba(25, 240, 255, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(25, 240, 255, .07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  font-family: var(--ge-font, ui-monospace, Menlo, Consolas, monospace);
+  outline: 0;
+}
+.ge-map-frame { position: relative; }
+.ge-map-frame .ge-map { height: var(--ge-map-h, 420px); border-radius: 0 0 3px 3px; }
+.ge-map-vignette { position: absolute; inset: 0; z-index: 450; pointer-events: none; box-shadow: inset 0 0 60px rgba(0, 0, 0, .55); }
+
+/* Fallback only: plain OpenStreetMap raster tiles turned dark + teal with a CSS filter.
+   Use via L.tileLayer(url, { className: 'ge-tiles-dark' }) */
+.ge-tiles-dark { filter: invert(1) hue-rotate(188deg) saturate(.55) brightness(.78) contrast(1.05); }
+
+/* MapLibre canvas inside Leaflet (OpenFreeMap) */
+.maplibregl-canvas { outline: 0; }
+.leaflet-container .leaflet-layer canvas { image-rendering: auto; }
+
+/* ---------- Leaflet controls ---------- */
+.ge-map .leaflet-bar { border: 1px solid var(--ge-line-strong, rgba(25,240,255,.6)); box-shadow: 0 0 12px rgba(25, 240, 255, .25); border-radius: 3px; overflow: hidden; }
+.ge-map .leaflet-bar a, .ge-map .leaflet-bar a:hover {
+  width: 44px; height: 44px; line-height: 44px; font-size: 22px; color: var(--ge-cyan, #19f0ff);
+  background: rgba(8, 17, 26, .92); border-bottom: 1px solid rgba(25, 240, 255, .25);
+}
+.ge-map .leaflet-bar a:hover { background: rgba(25, 240, 255, .2); }
+.ge-map .leaflet-bar a.leaflet-disabled { color: #3b5560; background: rgba(8, 17, 26, .8); }
+.ge-map .leaflet-control-attribution {
+  background: rgba(4, 7, 10, .82); color: var(--ge-text-dim, #7ea6ae); font-size: 10.5px; line-height: 1.5; padding: 2px 8px; max-width: calc(100% - 20px);
+}
+.ge-map .leaflet-control-attribution a { color: var(--ge-cyan, #19f0ff); }
+.ge-map .leaflet-touch .leaflet-control-attribution, .ge-map .leaflet-control-attribution { border-radius: 3px 0 0 0; }
+.ge-map .leaflet-control-scale-line { background: rgba(4, 7, 10, .8); color: var(--ge-cyan, #19f0ff); border-color: var(--ge-cyan-dim, #0aa7b8); font-size: 10px; }
+.ge-map .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* ---------- camera marker (use GE.markerIcon(L, state)) ---------- */
+.ge-marker { --mc: #0aa7b8; --ge-ms: 1; width: 40px; height: 40px; background: none; border: 0; cursor: pointer; }
+.ge-marker__body { position: absolute; inset: 0; transform: scale(var(--ge-ms)); transform-origin: 50% 50%; transition: transform .2s ease, filter .2s; filter: drop-shadow(0 0 3px rgba(10, 167, 184, .7)); }
+.ge-marker svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.ge-m-ring { fill: #061218; fill-opacity: .92; stroke: var(--mc); stroke-width: 2; }
+.ge-m-glyph { fill: none; stroke: var(--mc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ge-m-glyph .ge-m-lens { fill: var(--mc); fill-opacity: .18; }
+.ge-m-sweep, .ge-m-dash, .ge-m-sel { display: none; transform-origin: 24px 24px; }
+.ge-marker--scanning { --mc: #19f0ff; }
+.ge-marker--scanning .ge-marker__body { filter: drop-shadow(0 0 5px rgba(25, 240, 255, .9)); }
+.ge-marker--scanning .ge-m-ring { fill: #06222a; stroke-width: 2.4; }
+.ge-marker--scanning .ge-m-sweep, .ge-marker--scanning .ge-m-dash { display: inline; }
+.ge-marker--scanning .ge-m-sweep { fill: #19f0ff; fill-opacity: .3; animation: ge-spin 2.4s linear infinite; }
+.ge-marker--scanning .ge-m-dash { fill: none; stroke: #19f0ff; stroke-width: 1.5; stroke-dasharray: 4 5; animation: ge-spin 6s linear infinite; }
+.ge-marker--hit { --mc: #ff2e4d; z-index: 900 !important; }
+.ge-marker--hit .ge-marker__body { filter: drop-shadow(0 0 8px rgba(255, 46, 77, .95)); }
+.ge-marker--hit .ge-m-ring { fill: #2a0610; stroke-width: 3; }
+/* view-only camera (readable:false): dim, dashed ring, no sweep, never scans */
+.ge-marker--view { --mc: #5b7f89; cursor: pointer; }
+.ge-marker--view .ge-marker__body { filter: none; opacity: .72; }
+.ge-marker--view .ge-m-ring { fill: #0a1014; stroke-dasharray: 3.5 3; stroke-width: 1.8; }
+.ge-marker--view .ge-m-glyph { stroke-width: 1.8; }
+/* glowing pulse rings on hits */
+.ge-marker__pulse, .ge-marker__pulse::after {
+  display: none; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; border: 2px solid #ff2e4d; box-shadow: 0 0 12px #ff2e4d, inset 0 0 8px rgba(255, 46, 77, .6); pointer-events: none;
+}
+.ge-marker__pulse::after { content: ""; display: block; left: 0; top: 0; margin: 0; width: 100%; height: 100%; animation: ge-pulse 1.8s ease-out .9s infinite; }
+.ge-marker--hit .ge-marker__pulse { display: block; animation: ge-pulse 1.8s ease-out infinite; }
+.ge-marker--selected .ge-m-sel { display: inline; fill: none; stroke: #ffb020; stroke-width: 2; stroke-dasharray: 6 4; animation: ge-spin 8s linear infinite; }
+.ge-marker--selected .ge-marker__body { filter: drop-shadow(0 0 8px rgba(255, 176, 32, .9)); }
+.ge-marker--dim { opacity: .45; }
+/* marker shrinks when zoomed far out (class set by GE.bindZoomClasses) */
+.ge-z-world .ge-marker { --ge-ms: .55; }
+.ge-z-region .ge-marker { --ge-ms: .8; }
+.ge-z-city .ge-marker { --ge-ms: 1; }
+.ge-z-world .ge-marker__pulse, .ge-z-world .ge-marker__pulse::after { transform-origin: center; }
+.ge-z-world .ge-marker--hit .ge-marker__pulse { width: 46px; height: 46px; margin: -23px 0 0 -23px; }  /* hits stay easy to spot from space */
+.ge-z-world .ge-marker--hit { --ge-ms: .8; }
+.ge-z-world .ge-marker--view { --ge-ms: .4; }   /* thousands of view-only cams stay tiny from space */
+
+/* ---------- cluster bubble (Leaflet.markercluster) ---------- */
+/* idle = cyan, .ge-cluster--hit = red with a hit-count badge. Sizes: --s / --m / --l by child count. */
+.ge-cluster-icon { background: none; border: 0; }
+.ge-cluster {
+  --cc: #19f0ff; --cs: 40px; position: relative; width: var(--cs); height: var(--cs); border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  color: var(--cc); font: 700 14px/1 var(--ge-font, monospace); letter-spacing: .02em;
+  background: radial-gradient(circle at 50% 50%, rgba(6, 18, 24, .96) 52%, rgba(25, 240, 255, .2) 100%);
+  border: 2px solid var(--cc); box-shadow: 0 0 0 4px rgba(25, 240, 255, .12), 0 0 14px rgba(25, 240, 255, .5);
+  text-shadow: 0 0 6px currentColor; transition: transform .15s;
+}
+.ge-cluster:hover { transform: scale(1.08); }
+.ge-cluster::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px dashed rgba(25, 240, 255, .45); pointer-events: none; }
+.ge-cluster--s { --cs: 38px; font-size: 13px; }
+.ge-cluster--m { --cs: 46px; font-size: 15px; }
+.ge-cluster--l { --cs: 56px; font-size: 17px; }
+.ge-cluster--xl { --cs: 66px; font-size: 18px; }
+.ge-cluster--view { --cc: #7aa3ad; background: radial-gradient(circle at 50% 50%, rgba(8, 14, 18, .96) 52%, rgba(122, 163, 173, .16) 100%); box-shadow: 0 0 0 3px rgba(122, 163, 173, .1); text-shadow: none; }
+.ge-cluster--view::before { border-color: rgba(122, 163, 173, .35); }
+.ge-cluster--hit {
+  --cc: #ff2e4d; background: radial-gradient(circle at 50% 50%, rgba(42, 6, 16, .96) 52%, rgba(255, 46, 77, .28) 100%);
+  box-shadow: 0 0 0 4px rgba(255, 46, 77, .16), 0 0 18px rgba(255, 46, 77, .75); animation: ge-cluster-hit 1.6s ease-in-out infinite;
+}
+.ge-cluster--hit::before { border-color: rgba(255, 46, 77, .6); }
+.ge-cluster__badge {
+  position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center;
+  font: 700 11px/1 var(--ge-font, monospace); font-style: normal; color: #fff; background: #ff2e4d; border-radius: 10px; box-shadow: 0 0 8px #ff2e4d; text-shadow: none;
+}
+.ge-z-world .ge-cluster { transform-origin: center; }
+.leaflet-cluster-anim .leaflet-marker-icon, .leaflet-cluster-anim .leaflet-marker-shadow { transition: transform .3s ease-out, opacity .3s ease-in; }
+.leaflet-cluster-spider-leg { transition: stroke-dashoffset .3s ease-out, stroke-opacity .3s ease-in; }
+.ge-map .leaflet-interactive.ge-spider-leg, .ge-map path.leaflet-interactive[stroke="#222"] { stroke: #19f0ff; }
+
+/* ---------- popup ---------- */
+.ge-popup .leaflet-popup-content-wrapper {
+  background: rgba(8, 17, 26, .97); color: var(--ge-text, #c9f4f8); border: 1px solid var(--ge-line-strong, rgba(25,240,255,.6));
+  border-radius: 3px; box-shadow: 0 10px 34px rgba(0, 0, 0, .7), 0 0 16px rgba(25, 240, 255, .3); padding: 0;
+}
+.ge-popup .leaflet-popup-content { margin: 0; width: min(250px, 68vw) !important; font: 13px/1.45 var(--ge-font, monospace); }
+.ge-popup .leaflet-popup-tip { background: rgba(8, 17, 26, .97); border: 1px solid var(--ge-line-strong, rgba(25,240,255,.6)); box-shadow: none; }
+.ge-popup a.leaflet-popup-close-button { top: 0; right: 0; width: 44px; height: 44px; padding: 0; font: 22px/44px var(--ge-font, monospace); text-align: center; color: var(--ge-text-dim, #7ea6ae); }
+.ge-popup a.leaflet-popup-close-button:hover { color: var(--ge-red, #ff2e4d); }
+.ge-popup--hit .leaflet-popup-content-wrapper, .ge-popup--hit .leaflet-popup-tip { border-color: #ff2e4d; box-shadow: 0 10px 34px rgba(0, 0, 0, .7), 0 0 18px rgba(255, 46, 77, .45); }
+.ge-popup__head { padding: 10px 44px 8px 12px; border-bottom: 1px solid var(--ge-line, rgba(25,240,255,.28)); }
+.ge-popup__title { display: block; font-size: 14px; color: var(--ge-cyan, #19f0ff); text-shadow: 0 0 8px rgba(25, 240, 255, .5); }
+.ge-popup--hit .ge-popup__title { color: #ff2e4d; text-shadow: 0 0 8px rgba(255, 46, 77, .6); }
+.ge-popup__sub { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ge-text-dim, #7ea6ae); }
+.ge-popup__thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border-bottom: 1px solid var(--ge-line, rgba(25,240,255,.28)); }
+.ge-popup__body { padding: 10px 12px; display: grid; gap: 4px; }
+.ge-popup__row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.ge-popup__row span:first-child { color: var(--ge-text-dim, #7ea6ae); }
+.ge-popup__actions { display: flex; gap: 8px; padding: 0 12px 12px; }
+.ge-popup__actions .ge-btn { flex: 1; min-height: 44px; font-size: 12px; padding: 0 8px; }
+
+/* tooltips (hover labels) */
+.leaflet-tooltip.ge-tip { background: rgba(4, 7, 10, .92); color: var(--ge-cyan, #19f0ff); border: 1px solid var(--ge-line-strong, rgba(25,240,255,.6)); border-radius: 2px; font: 11px var(--ge-font, monospace); letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 0 10px rgba(25, 240, 255, .3); }
+.leaflet-tooltip.ge-tip::before { display: none; }
+
+@keyframes ge-spin { to { transform: rotate(360deg); } }
+@keyframes ge-pulse { from { transform: scale(.6); opacity: .95; } to { transform: scale(2.3); opacity: 0; } }
+@keyframes ge-cluster-hit { 50% { box-shadow: 0 0 0 7px rgba(255, 46, 77, .08), 0 0 26px rgba(255, 46, 77, .95); } }
+
+@media (max-width: 560px) { .ge-map-frame .ge-map { height: var(--ge-map-h, 340px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ge-marker--scanning .ge-m-sweep, .ge-marker--scanning .ge-m-dash, .ge-marker--selected .ge-m-sel, .ge-cluster--hit { animation: none !important; }
+  .ge-marker--hit .ge-marker__pulse { animation: none !important; transform: scale(1.5); opacity: .5; }
+  .ge-marker__pulse::after { animation: none !important; display: none; }
+  .ge-marker__body, .ge-cluster { transition: none !important; }
+  .leaflet-cluster-anim .leaflet-marker-icon { transition: none !important; }
+}

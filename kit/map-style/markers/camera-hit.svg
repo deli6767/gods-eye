@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="camera marker (hit)"><title>Camera marker: hit</title>
+<style>.dash{transform-origin:24px 24px;animation:r 6s linear infinite}.sw{transform-origin:24px 24px;animation:r 2.4s linear infinite}
+.p1,.p2{transform-origin:24px 24px;animation:p 1.6s ease-out infinite}.p2{animation-delay:.8s}
+@keyframes r{to{transform:rotate(360deg)}}@keyframes p{from{transform:scale(1);opacity:.9}to{transform:scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dash,.sw,.p1,.p2{animation:none}.p1,.p2{opacity:.35}}</style>
+<circle class="p1" cx="24" cy="24" r="17" fill="none" stroke="#ff2e4d" stroke-width="2"/><circle class="p2" cx="24" cy="24" r="17" fill="none" stroke="#ff2e4d" stroke-width="2"/><circle cx="24" cy="24" r="17" fill="#2a0610" fill-opacity=".92" stroke="#ff2e4d" stroke-width="3"/>
+<g fill="none" stroke="#ff2e4d" stroke-width="2" stroke-linejoin="round"><rect x="13.5" y="19" width="15" height="10.5" rx="2" fill="#ff2e4d" fill-opacity=".18"/><path d="M28.5,22.5 L34.5,19.5 V29 L28.5,26 Z"/><path d="M21,29.5 V33.5 M17,33.5 H25" stroke-linecap="round"/></g></svg>

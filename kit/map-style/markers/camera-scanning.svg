@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="camera marker (scanning)"><title>Camera marker: scanning</title>
+<style>.dash{transform-origin:24px 24px;animation:r 6s linear infinite}.sw{transform-origin:24px 24px;animation:r 2.4s linear infinite}
+.p1,.p2{transform-origin:24px 24px;animation:p 1.6s ease-out infinite}.p2{animation-delay:.8s}
+@keyframes r{to{transform:rotate(360deg)}}@keyframes p{from{transform:scale(1);opacity:.9}to{transform:scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.dash,.sw,.p1,.p2{animation:none}.p1,.p2{opacity:.35}}</style>
+<circle class="dash" cx="24" cy="24" r="21.5" fill="none" stroke="#19f0ff" stroke-width="1.5" stroke-dasharray="4 5"/><g class="sw"><path d="M24,24 L24,4 A20,20 0 0 1 39,10.5 Z" fill="#19f0ff" fill-opacity=".28"/></g><circle cx="24" cy="24" r="17" fill="#06222a" fill-opacity=".92" stroke="#19f0ff" stroke-width="2.4"/>
+<g fill="none" stroke="#19f0ff" stroke-width="2" stroke-linejoin="round"><rect x="13.5" y="19" width="15" height="10.5" rx="2" fill="#19f0ff" fill-opacity=".18"/><path d="M28.5,22.5 L34.5,19.5 V29 L28.5,26 Z"/><path d="M21,29.5 V33.5 M17,33.5 H25" stroke-linecap="round"/></g></svg>

@@ -1,0 +1,70 @@
+{
+ "junction": [
+  {
+   "label": "bus",
+   "color": "red",
+   "x": 330,
+   "y": 215,
+   "w": 150,
+   "h": 85
+  },
+  {
+   "label": "car",
+   "color": "red",
+   "x": 140,
+   "y": 252,
+   "w": 84,
+   "h": 44
+  },
+  {
+   "label": "car",
+   "color": "other",
+   "x": 520,
+   "y": 262,
+   "w": 96,
+   "h": 48
+  },
+  {
+   "label": "truck",
+   "color": "other",
+   "x": 36,
+   "y": 224,
+   "w": 78,
+   "h": 48
+  },
+  {
+   "label": "car",
+   "color": "red",
+   "x": 185,
+   "y": 205,
+   "w": 38,
+   "h": 20
+  }
+ ],
+ "avenue": [
+  {
+   "label": "car",
+   "color": "other",
+   "x": 90,
+   "y": 238,
+   "w": 100,
+   "h": 50
+  },
+  {
+   "label": "truck",
+   "color": "other",
+   "x": 330,
+   "y": 226,
+   "w": 90,
+   "h": 56
+  },
+  {
+   "label": "bus",
+   "color": "red",
+   "x": 470,
+   "y": 238,
+   "w": 130,
+   "h": 72
+  }
+ ]
+}

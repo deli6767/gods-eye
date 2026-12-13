@@ -1,0 +1,15 @@
+/* God's Eye app glue. All the look comes from kit/theme.css + kit/map-style/map.css (Greg's kit).
+   Only layout bits the kit doesn't cover live here. */
+.ge-opts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; color: var(--ge-text-dim); font-size: 12px; }
+.ge-opts label { display: inline-flex; align-items: center; gap: 8px; }
+.ge-select { background: var(--ge-bg); color: var(--ge-text); border: 1px solid var(--ge-line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 16px; min-height: 44px; }
+input.ge-select { width: 84px; }
+#ge-msg { color: var(--ge-amber); }
+.ge-state { margin-top: 8px; font-size: 12px; letter-spacing: .06em; color: var(--ge-text-dim); }
+.ge-cam__img { image-rendering: auto; }
+.ge-result__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Public site: phone tweaks */
+.ge-viewonly { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin-left: 2px; }
+.ge-search__go { min-height: 44px; }
+html, body { overflow-x: hidden; }
