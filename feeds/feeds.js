@@ -170,7 +170,7 @@ function loadBundled(bundledUrl) {
  * .info property: { tfl: "live" | "bundled" | "failed", ... }.
  */
 export async function loadCams(options = {}) {
-  const sources = options.sources || ["tfl", "caltrans", "nycdot"];
+  const LIVE_SOURCES = ["tfl", "caltrans", "nycdot"];
   const live = options.live !== false;
   const useProxy = options.useProxy ?? (getProxyBase() !== null);
   const status = (s) => { try { options.onStatus && options.onStatus(s); } catch { /* ignore */ } };
@@ -181,9 +181,16 @@ export async function loadCams(options = {}) {
     return bundled.filter((c) => c.source === src);
   };
 
+  // Default: the three live-capable sources plus every other source found in the bundled cams.json.
+  let sources = options.sources;
+  if (!sources) {
+    if (!bundled) bundled = await loadBundled(options.bundledUrl).catch(() => []);
+    sources = LIVE_SOURCES.concat([...new Set(bundled.map((c) => c.source))].filter((x) => !LIVE_SOURCES.includes(x)));
+  }
+
   const info = {};
   const results = await Promise.all(sources.map(async (src) => {
-    if (live) {
+    if (live && LIVE_SOURCES.includes(src)) {
       try {
         let cams;
         if (src === "tfl") cams = await liveTfl();
